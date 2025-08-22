@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>疼痛记录追踪器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+            padding: 20px;
+            background: white;
+            min-height: 100vh;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px 0;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .header h1 {
+            color: #4a5568;
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .date-display {
+            background: #667eea;
+            color: white;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 500;
+        }
+
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            background: #f7fafc;
+            border-radius: 10px;
+            padding: 4px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .tab.active {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .pain-section {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f8fafc;
+            border-radius: 15px;
+            border-left: 4px solid #667eea;
+        }
+
+        .pain-guide {
+            background: #e6fffa;
+            border-left-color: #319795;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .pain-guide.collapsed {
+            padding-bottom: 15px;
+        }
+
+        .pain-guide-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .pain-guide-toggle {
+            color: #319795;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .pain-guide-content {
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+
+        .pain-guide-content.collapsed {
+            max-height: 0;
+            opacity: 0;
+            margin-bottom: 0;
+        }
+
+        .pain-section h3 {
+            margin-bottom: 15px;
+            color: #4a5568;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .body-part {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .body-part-label {
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 12px;
+            font-size: 16px;
+        }
+
+        .pain-scale-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .pain-scale-row {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .pain-scale-label {
+            font-size: 12px;
+            color: #718096;
+            text-align: center;
+            margin-top: 4px;
+        }
+
+        .pain-level {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 2px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .pain-level:hover {
+            transform: scale(1.15);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        .pain-level.level-0 { background: #f0fff4; border-color: #68d391; color: #22543d; }
+        .pain-level.level-1 { background: #f7fafc; border-color: #a0aec0; color: #4a5568; }
+        .pain-level.level-2 { background: #fffaf0; border-color: #fbb034; color: #744210; }
+        .pain-level.level-3 { background: #fef5e7; border-color: #f6ad55; color: #c05621; }
+        .pain-level.level-4 { background: #fed7d7; border-color: #fc8181; color: #c53030; }
+        .pain-level.level-5 { background: #fbb6ce; border-color: #f56565; color: #9b2c2c; }
+        .pain-level.level-6 { background: #e2e8f0; border-color: #718096; color: #2d3748; }
+        .pain-level.level-7 { background: #fed7e2; border-color: #f687b3; color: #97266d; }
+        .pain-level.level-8 { background: #fecaca; border-color: #ef4444; color: #991b1b; }
+        .pain-level.level-9 { background: #dc2626; border-color: #b91c1c; color: white; }
+        .pain-level.level-10 { background: #7f1d1d; border-color: #450a0a; color: white; }
+
+        .pain-level.selected {
+            background: #667eea !important;
+            color: white !important;
+            border-color: #667eea !important;
+            transform: scale(1.2);
+            box-shadow: 0 4px 16px rgba(102, 126, 234, 0.6);
+            border-width: 3px;
+            z-index: 10;
+        }
+
+        .notes-section {
+            margin-bottom: 20px;
+            padding: 20px;
+            background: #fff8e1;
+            border-radius: 15px;
+            border-left: 4px solid #ffa726;
+        }
+
+        .notes-label {
+            display: block;
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+
+        .notes-textarea {
+            width: 100%;
+            min-height: 80px;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.3s ease;
+        }
+
+        .notes-textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .save-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 15px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .save-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(102, 126, 234, 0.3);
+        }
+
+        .save-btn:active {
+            transform: translateY(0);
+        }
+
+        .success-message {
+            background: #c6f6d5;
+            color: #22543d;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: 500;
+            display: none;
+        }
+
+        .records-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .record-item {
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .record-date {
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 8px;
+        }
+
+        .record-pain {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 4px;
+        }
+
+        .stats-card {
+            background: white;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 15px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+            border-left: 4px solid #667eea;
+        }
+
+        .stats-title {
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+
+        .stats-content {
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .export-btn {
+            width: 100%;
+            padding: 12px;
+            background: #48bb78;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+        .monthly-stats {
+            margin-bottom: 15px;
+            padding: 12px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border-left: 3px solid #667eea;
+        }
+
+        .monthly-stats h4 {
+            margin: 0 0 8px 0;
+            color: #4a5568;
+            font-size: 16px;
+        }
+
+        .monthly-parts {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 5px;
+        }
+
+        .part-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💪 疼痛记录追踪</h1>
+            <div class="date-display" id="currentDate"></div>
+        </div>
+
+        <div class="success-message" id="successMessage">
+            ✅ 记录已保存成功！
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="showTab('record')">今日记录</div>
+            <div class="tab" onclick="showTab('history')">历史记录</div>
+            <div class="tab" onclick="showTab('stats')">数据统计</div>
+        </div>
+
+        <div id="recordTab" class="tab-content active">
+            <!-- 疼痛评分说明 - 可收起 -->
+            <div class="pain-section pain-guide" onclick="togglePainGuide()">
+                <div class="pain-guide-header">
+                    <h3>📏 疼痛评分标准 (NRS数字评分法)</h3>
+                    <span class="pain-guide-toggle" id="guideToggle">点击收起 ▲</span>
+                </div>
+                <div class="pain-guide-content" id="guideContent">
+                    <div style="font-size: 13px; line-height: 1.5; color: #2d3748;">
+                        <p><strong>0分</strong> - 无疼痛</p>
+                        <p><strong>1-3分</strong> - 轻度疼痛：有疼痛但可忍受，不影响睡眠</p>
+                        <p><strong>4-6分</strong> - 中度疼痛：疼痛明显，影响睡眠但可忍受</p>
+                        <p><strong>7-10分</strong> - 重度疼痛：疼痛剧烈，难以忍受，严重影响睡眠</p>
+                        <p style="margin-top: 8px; color: #1a365d;"><strong>评分提示：</strong>想象0分是完全不痛，10分是您能想象的最痛</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pain-section">
+                <h3>🧠 头颈部区域</h3>
+                <div class="body-part">
+                    <div class="body-part-label">头部</div>
+                    <div class="pain-scale-container">
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-0" data-part="head" data-level="0">0</div>
+                            <div class="pain-level level-1" data-part="head" data-level="1">1</div>
+                            <div class="pain-level level-2" data-part="head" data-level="2">2</div>
+                            <div class="pain-level level-3" data-part="head" data-level="3">3</div>
+                            <div class="pain-level level-4" data-part="head" data-level="4">4</div>
+                            <div class="pain-level level-5" data-part="head" data-level="5">5</div>
+                        </div>
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-6" data-part="head" data-level="6">6</div>
+                            <div class="pain-level level-7" data-part="head" data-level="7">7</div>
+                            <div class="pain-level level-8" data-part="head" data-level="8">8</div>
+                            <div class="pain-level level-9" data-part="head" data-level="9">9</div>
+                            <div class="pain-level level-10" data-part="head" data-level="10">10</div>
+                        </div>
+                        <div class="pain-scale-label">轻度(1-3) | 中度(4-6) | 重度(7-10)</div>
+                    </div>
+                </div>
+                <div class="body-part">
+                    <div class="body-part-label">颈部</div>
+                    <div class="pain-scale-container">
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-0" data-part="neck" data-level="0">0</div>
+                            <div class="pain-level level-1" data-part="neck" data-level="1">1</div>
+                            <div class="pain-level level-2" data-part="neck" data-level="2">2</div>
+                            <div class="pain-level level-3" data-part="neck" data-level="3">3</div>
+                            <div class="pain-level level-4" data-part="neck" data-level="4">4</div>
+                            <div class="pain-level level-5" data-part="neck" data-level="5">5</div>
+                        </div>
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-6" data-part="neck" data-level="6">6</div>
+                            <div class="pain-level level-7" data-part="neck" data-level="7">7</div>
+                            <div class="pain-level level-8" data-part="neck" data-level="8">8</div>
+                            <div class="pain-level level-9" data-part="neck" data-level="9">9</div>
+                            <div class="pain-level level-10" data-part="neck" data-level="10">10</div>
+                        </div>
+                        <div class="pain-scale-label">轻度(1-3) | 中度(4-6) | 重度(7-10)</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pain-section">
+                <h3>🦴 脊椎区域</h3>
+                <div class="body-part">
+                    <div class="body-part-label">腰部</div>
+                    <div class="pain-scale-container">
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-0" data-part="lower-back" data-level="0">0</div>
+                            <div class="pain-level level-1" data-part="lower-back" data-level="1">1</div>
+                            <div class="pain-level level-2" data-part="lower-back" data-level="2">2</div>
+                            <div class="pain-level level-3" data-part="lower-back" data-level="3">3</div>
+                            <div class="pain-level level-4" data-part="lower-back" data-level="4">4</div>
+                            <div class="pain-level level-5" data-part="lower-back" data-level="5">5</div>
+                        </div>
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-6" data-part="lower-back" data-level="6">6</div>
+                            <div class="pain-level level-7" data-part="lower-back" data-level="7">7</div>
+                            <div class="pain-level level-8" data-part="lower-back" data-level="8">8</div>
+                            <div class="pain-level level-9" data-part="lower-back" data-level="9">9</div>
+                            <div class="pain-level level-10" data-part="lower-back" data-level="10">10</div>
+                        </div>
+                        <div class="pain-scale-label">轻度(1-3) | 中度(4-6) | 重度(7-10)</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pain-section">
+                <h3>💪 上肢区域</h3>
+                <div class="body-part">
+                    <div class="body-part-label">肩膀</div>
+                    <div class="pain-scale-container">
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-0" data-part="shoulders" data-level="0">0</div>
+                            <div class="pain-level level-1" data-part="shoulders" data-level="1">1</div>
+                            <div class="pain-level level-2" data-part="shoulders" data-level="2">2</div>
+                            <div class="pain-level level-3" data-part="shoulders" data-level="3">3</div>
+                            <div class="pain-level level-4" data-part="shoulders" data-level="4">4</div>
+                            <div class="pain-level level-5" data-part="shoulders" data-level="5">5</div>
+                        </div>
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-6" data-part="shoulders" data-level="6">6</div>
+                            <div class="pain-level level-7" data-part="shoulders" data-level="7">7</div>
+                            <div class="pain-level level-8" data-part="shoulders" data-level="8">8</div>
+                            <div class="pain-level level-9" data-part="shoulders" data-level="9">9</div>
+                            <div class="pain-level level-10" data-part="shoulders" data-level="10">10</div>
+                        </div>
+                        <div class="pain-scale-label">轻度(1-3) | 中度(4-6) | 重度(7-10)</div>
+                    </div>
+                </div>
+                <div class="body-part">
+                    <div class="body-part-label">手臂</div>
+                    <div class="pain-scale-container">
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-0" data-part="arms" data-level="0">0</div>
+                            <div class="pain-level level-1" data-part="arms" data-level="1">1</div>
+                            <div class="pain-level level-2" data-part="arms" data-level="2">2</div>
+                            <div class="pain-level level-3" data-part="arms" data-level="3">3</div>
+                            <div class="pain-level level-4" data-part="arms" data-level="4">4</div>
+                            <div class="pain-level level-5" data-part="arms" data-level="5">5</div>
+                        </div>
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-6" data-part="arms" data-level="6">6</div>
+                            <div class="pain-level level-7" data-part="arms" data-level="7">7</div>
+                            <div class="pain-level level-8" data-part="arms" data-level="8">8</div>
+                            <div class="pain-level level-9" data-part="arms" data-level="9">9</div>
+                            <div class="pain-level level-10" data-part="arms" data-level="10">10</div>
+                        </div>
+                        <div class="pain-scale-label">轻度(1-3) | 中度(4-6) | 重度(7-10)</div>
+                    </div>
+                </div>
+                <div class="body-part">
+                    <div class="body-part-label">手指</div>
+                    <div class="pain-scale-container">
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-0" data-part="fingers" data-level="0">0</div>
+                            <div class="pain-level level-1" data-part="fingers" data-level="1">1</div>
+                            <div class="pain-level level-2" data-part="fingers" data-level="2">2</div>
+                            <div class="pain-level level-3" data-part="fingers" data-level="3">3</div>
+                            <div class="pain-level level-4" data-part="fingers" data-level="4">4</div>
+                            <div class="pain-level level-5" data-part="fingers" data-level="5">5</div>
+                        </div>
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-6" data-part="fingers" data-level="6">6</div>
+                            <div class="pain-level level-7" data-part="fingers" data-level="7">7</div>
+                            <div class="pain-level level-8" data-part="fingers" data-level="8">8</div>
+                            <div class="pain-level level-9" data-part="fingers" data-level="9">9</div>
+                            <div class="pain-level level-10" data-part="fingers" data-level="10">10</div>
+                        </div>
+                        <div class="pain-scale-label">轻度(1-3) | 中度(4-6) | 重度(7-10)</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pain-section">
+                <h3>🦵 下肢区域</h3>
+                <div class="body-part">
+                    <div class="body-part-label">脚趾</div>
+                    <div class="pain-scale-container">
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-0" data-part="toes" data-level="0">0</div>
+                            <div class="pain-level level-1" data-part="toes" data-level="1">1</div>
+                            <div class="pain-level level-2" data-part="toes" data-level="2">2</div>
+                            <div class="pain-level level-3" data-part="toes" data-level="3">3</div>
+                            <div class="pain-level level-4" data-part="toes" data-level="4">4</div>
+                            <div class="pain-level level-5" data-part="toes" data-level="5">5</div>
+                        </div>
+                        <div class="pain-scale-row">
+                            <div class="pain-level level-6" data-part="toes" data-level="6">6</div>
+                            <div class="pain-level level-7" data-part="toes" data-level="7">7</div>
+                            <div class="pain-level level-8" data-part="toes" data-level="8">8</div>
+                            <div class="pain-level level-9" data-part="toes" data-level="9">9</div>
+                            <div class="pain-level level-10" data-part="toes" data-level="10">10</div>
+                        </div>
+                        <div class="pain-scale-label">轻度(1-3) | 中度(4-6) | 重度(7-10)</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 备注区域 -->
+            <div class="notes-section">
+                <label class="notes-label">📝 今日备注 (选填)</label>
+                <textarea 
+                    class="notes-textarea" 
+                    id="todayNotes"
+                    placeholder="可以记录今天的特殊情况，如：天气变化、活动情况、药物使用、睡眠质量等..."
+                    maxlength="200"></textarea>
+                <div style="font-size: 12px; color: #718096; margin-top: 5px;">
+                    提示：记录影响疼痛的因素，有助于医生更好地了解您的病情变化
+                </div>
+            </div>
+
+            <button class="save-btn" onclick="saveRecord()">💾 保存今日记录</button>
+        </div>
+
+        <div id="historyTab" class="tab-content">
+            <div class="records-list" id="recordsList">
+                <!-- 历史记录将在这里显示 -->
+            </div>
+        </div>
+
+        <div id="statsTab" class="tab-content">
+            <div id="statsContent">
+                <!-- 统计信息将在这里显示 -->
+            </div>
+            <button class="export-btn" onclick="exportData()">📊 导出医生报告</button>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let painRecords = [];
+        let currentPainLevels = {};
+        let currentNotes = '';
+
+        // 身体部位映射
+        const bodyPartNames = {
+            'head': '头部',
+            'neck': '颈部',
+            'lower-back': '腰部',
+            'shoulders': '肩膀',
+            'arms': '手臂',
+            'fingers': '手指',
+            'toes': '脚趾'
+        };
+
+        // 初始化页面
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+            updateCurrentDate();
+            loadTodayRecord();
+            setupPainLevelSelection();
+            setupNotesInput();
+            updateHistoryTab();
+            updateStatsTab();
+            
+            // 默认收起评分说明
+            setTimeout(() => {
+                togglePainGuide();
+            }, 100);
+        });
+
+        // 加载本地数据
+        function loadData() {
+            try {
+                const saved = localStorage.getItem('painRecords');
+                if (saved) {
+                    painRecords = JSON.parse(saved);
+                }
+            } catch (e) {
+                console.log('加载数据失败:', e);
+                painRecords = [];
+            }
+        }
+
+        // 保存数据到本地
+        function saveData() {
+            try {
+                localStorage.setItem('painRecords', JSON.stringify(painRecords));
+                return true;
+            } catch (e) {
+                console.log('保存数据失败:', e);
+                return false;
+            }
+        }
+
+        // 更新当前日期显示
+        function updateCurrentDate() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('zh-CN', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                weekday: 'long'
+            });
+            document.getElementById('currentDate').textContent = dateStr;
+        }
+
+        // 设置疼痛级别选择
+        function setupPainLevelSelection() {
+            document.querySelectorAll('.pain-level').forEach(level => {
+                level.addEventListener('click', function() {
+                    const part = this.dataset.part;
+                    const painLevel = this.dataset.level;
+                    
+                    // 清除同一部位的其他选中状态
+                    document.querySelectorAll(`[data-part="${part}"]`).forEach(el => {
+                        el.classList.remove('selected');
+                    });
+                    
+                    // 设置当前选中
+                    this.classList.add('selected');
+                    currentPainLevels[part] = parseInt(painLevel);
+                });
+            });
+        }
+
+        // 设置备注输入
+        function setupNotesInput() {
+            const notesTextarea = document.getElementById('todayNotes');
+            if (notesTextarea) {
+                notesTextarea.addEventListener('input', function() {
+                    currentNotes = this.value;
+                });
+            }
+        }
+
+        // 切换疼痛评分说明显示/隐藏
+        function togglePainGuide() {
+            const content = document.getElementById('guideContent');
+            const toggle = document.getElementById('guideToggle');
+            const guide = document.querySelector('.pain-guide');
+            
+            if (content && toggle && guide) {
+                if (content.classList.contains('collapsed')) {
+                    // 展开
+                    content.classList.remove('collapsed');
+                    guide.classList.remove('collapsed');
+                    toggle.textContent = '点击收起 ▲';
+                } else {
+                    // 收起
+                    content.classList.add('collapsed');
+                    guide.classList.add('collapsed');
+                    toggle.textContent = '点击展开 ▼';
+                }
+            }
+        }
+
+        // 加载今日已有记录
+        function loadTodayRecord() {
+            const today = new Date().toDateString();
+            const todayRecord = painRecords.find(record => 
+                new Date(record.date).toDateString() === today
+            );
+            
+            if (todayRecord) {
+                // 恢复今日的疼痛级别设置
+                for (const [part, level] of Object.entries(todayRecord.painLevels)) {
+                    currentPainLevels[part] = level;
+                    const element = document.querySelector(`[data-part="${part}"][data-level="${level}"]`);
+                    if (element) {
+                        element.classList.add('selected');
+                    }
+                }
+                
+                // 恢复备注内容
+                if (todayRecord.notes) {
+                    currentNotes = todayRecord.notes;
+                    const notesEl = document.getElementById('todayNotes');
+                    if (notesEl) {
+                        notesEl.value = todayRecord.notes;
+                    }
+                }
+            }
+        }
+
+        // 保存记录
+        function saveRecord() {
+            if (Object.keys(currentPainLevels).length === 0) {
+                alert('请至少选择一个身体部位的疼痛级别');
+                return;
+            }
+
+            const today = new Date();
+            const todayStr = today.toDateString();
+            
+            // 检查是否已有今日记录
+            const existingIndex = painRecords.findIndex(record => 
+                new Date(record.date).toDateString() === todayStr
+            );
+            
+            const newRecord = {
+                id: Date.now(),
+                date: today.toISOString(),
+                painLevels: {...currentPainLevels},
+                notes: currentNotes || '',
+                timestamp: today.toLocaleString('zh-CN')
+            };
+            
+            if (existingIndex >= 0) {
+                painRecords[existingIndex] = newRecord;
+            } else {
+                painRecords.push(newRecord);
+            }
+            
+            // 保存到本地存储
+            if (saveData()) {
+                showSuccessMessage();
+                updateHistoryTab();
+                updateStatsTab();
+                
+                // 自动跳转到历史记录页面
+                setTimeout(() => {
+                    showTab('history');
+                }, 1500);
+            } else {
+                alert('保存失败，请重试');
+            }
+        }
+
+        // 显示成功消息
+        function showSuccessMessage() {
+            const message = document.getElementById('successMessage');
+            if (message) {
+                message.style.display = 'block';
+                setTimeout(() => {
+                    message.style.display = 'none';
+                }, 3000);
+            }
+        }
+
+        // 切换标签页
+        function showTab(tabName) {
+            // 隐藏所有标签内容
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            
+            // 移除所有标签的激活状态
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // 显示选中的标签内容
+            const targetTab = document.getElementById(tabName + 'Tab');
+            if (targetTab) {
+                targetTab.classList.add('active');
+            }
+            
+            // 激活选中的标签
+            const tabButtons = document.querySelectorAll('.tab');
+            if (tabName === 'record') {
+                tabButtons[0]?.classList.add('active');
+            } else if (tabName === 'history') {
+                tabButtons[1]?.classList.add('active');
+            } else if (tabName === 'stats') {
+                tabButtons[2]?.classList.add('active');
+            }
+            
+            // 更新内容
+            if (tabName === 'history') {
+                updateHistoryTab();
+            } else if (tabName === 'stats') {
+                updateStatsTab();
+            }
+        }
+
+        // 更新历史记录标签页
+        function updateHistoryTab() {
+            const recordsList = document.getElementById('recordsList');
+            if (!recordsList) return;
+            
+            if (painRecords.length === 0) {
+                recordsList.innerHTML = '<div class="record-item">暂无记录，开始记录您的第一次疼痛情况吧！</div>';
+                return;
+            }
+            
+            // 按日期降序排列
+            const sortedRecords = [...painRecords].sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            recordsList.innerHTML = sortedRecords.map(record => {
+                const date = new Date(record.date);
+                const dateStr = date.toLocaleDateString('zh-CN', {
+                    month: 'long',
+                    day: 'numeric',
+                    weekday: 'short'
+                });
+                
+                const painDetails = Object.entries(record.painLevels)
+                    .map(([part, level]) => `${bodyPartNames[part]}: ${level}分`)
+                    .join(' | ');
+                
+                const totalPain = Object.values(record.painLevels).reduce((sum, level) => sum + level, 0);
+                
+                const notesHtml = record.notes ? 
+                    `<div class="record-pain" style="margin-top: 5px; color: #718096; font-style: italic;">📝 ${record.notes}</div>` : '';
+                
+                return `
+                    <div class="record-item">
+                        <div class="record-date">${dateStr} (总分: ${totalPain})</div>
+                        <div class="record-pain">${painDetails}</div>
+                        ${notesHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 更新统计标签页
+        function updateStatsTab() {
+            const statsContent = document.getElementById('statsContent');
+            if (!statsContent) return;
+            
+            if (painRecords.length === 0) {
+                statsContent.innerHTML = '<div class="stats-card"><div class="stats-title">暂无数据</div><div class="stats-content">请先记录一些疼痛数据来查看统计信息</div></div>';
+                return;
+            }
+            
+            // 计算统计数据
+            const stats = calculateStats();
+            const monthlyStats = calculateMonthlyStats();
+            
+            statsContent.innerHTML = `
+                <div class="stats-card">
+                    <div class="stats-title">📊 基本统计 (近${painRecords.length}次记录)</div>
+                    <div class="stats-content">
+                        <p><strong>记录天数：</strong>${painRecords.length}天</p>
+                        <p><strong>平均疼痛总分：</strong>${stats.averageTotal.toFixed(1)}分 (满分70分)</p>
+                        <p><strong>最高疼痛总分：</strong>${stats.maxTotal}分</p>
+                        <p><strong>最低疼痛总分：</strong>${stats.minTotal}分</p>
+                        <p><strong>疼痛强度评估：</strong>${getPainIntensityLevel(stats.averageTotal)}</p>
+                    </div>
+                </div>
+                
+                <div class="stats-card">
+                    <div class="stats-title">🎯 各部位疼痛频率</div>
+                    <div class="stats-content">
+                        ${Object.entries(stats.partFrequency)
+                            .sort((a, b) => b[1] - a[1])
+                            .map(([part, freq]) => 
+                                `<p><strong>${bodyPartNames[part]}：</strong>记录${freq}次，平均${stats.partAverages[part].toFixed(1)}分 (${getPainLevel(stats.partAverages[part])})</p>`
+                            ).join('')}
+                    </div>
+                </div>
+                
+                <div class="stats-card">
+                    <div class="stats-title">📅 月度统计 (各部位疼痛总分)</div>
+                    <div class="stats-content">
+                        ${generateMonthlyStatsHtml(monthlyStats)}
+                    </div>
+                </div>
+                
+                <div class="stats-card">
+                    <div class="stats-title">📈 趋势分析</div>
+                    <div class="stats-content">
+                        <p><strong>近7天变化趋势：</strong>${stats.trend}</p>
+                        <p><strong>疼痛最严重部位：</strong>${stats.worstPart}</p>
+                        <p><strong>疼痛最轻部位：</strong>${stats.bestPart}</p>
+                        ${generateMonthlyTrends(monthlyStats)}
+                    </div>
+                </div>
+                
+                <div class="stats-card">
+                    <div class="stats-title">💡 医生报告建议</div>
+                    <div class="stats-content">
+                        ${generateDoctorReport(stats)}
+                    </div>
+                </div>
+            `;
+        }
+
+        // 计算基本统计数据
+        function calculateStats() {
+            const totalScores = painRecords.map(record => 
+                Object.values(record.painLevels).reduce((sum, level) => sum + level, 0)
+            );
+            
+            const partTotals = {};
+            const partCounts = {};
+            
+            painRecords.forEach(record => {
+                Object.entries(record.painLevels).forEach(([part, level]) => {
+                    if (!partTotals[part]) partTotals[part] = 0;
+                    if (!partCounts[part]) partCounts[part] = 0;
+                    partTotals[part] += level;
+                    partCounts[part]++;
+                });
+            });
+            
+            const partAverages = {};
+            Object.keys(partTotals).forEach(part => {
+                partAverages[part] = partTotals[part] / partCounts[part];
+            });
+            
+            // 趋势分析
+            const recent7Days = painRecords.slice(-7);
+            let trend = '数据不足';
+            if (recent7Days.length >= 2) {
+                const firstHalf = recent7Days.slice(0, Math.floor(recent7Days.length / 2));
+                const secondHalf = recent7Days.slice(Math.floor(recent7Days.length / 2));
+                
+                const firstAvg = firstHalf.reduce((sum, record) => 
+                    sum + Object.values(record.painLevels).reduce((s, l) => s + l, 0), 0) / firstHalf.length;
+                const secondAvg = secondHalf.reduce((sum, record) => 
+                    sum + Object.values(record.painLevels).reduce((s, l) => s + l, 0), 0) / secondHalf.length;
+                
+                if (secondAvg > firstAvg + 1) {
+                    trend = '疼痛有加重趋势 ⚠️';
+                } else if (firstAvg > secondAvg + 1) {
+                    trend = '疼痛有减轻趋势 ✅';
+                } else {
+                    trend = '疼痛水平相对稳定 ➡️';
+                }
+            }
+            
+            // 找出疼痛最严重和最轻的部位
+            const sortedParts = Object.entries(partAverages).sort((a, b) => b[1] - a[1]);
+            const worstPart = sortedParts.length > 0 ? bodyPartNames[sortedParts[0][0]] : '无';
+            const bestPart = sortedParts.length > 0 ? bodyPartNames[sortedParts[sortedParts.length - 1][0]] : '无';
+            
+            return {
+                averageTotal: totalScores.reduce((sum, score) => sum + score, 0) / totalScores.length,
+                maxTotal: Math.max(...totalScores),
+                minTotal: Math.min(...totalScores),
+                partFrequency: partCounts,
+                partAverages: partAverages,
+                trend: trend,
+                worstPart: worstPart,
+                bestPart: bestPart
+            };
+        }
+
+        // 计算月度统计数据
+        function calculateMonthlyStats() {
+            const monthlyData = {};
+            
+            painRecords.forEach(record => {
+                const date = new Date(record.date);
+                const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+                
+                if (!monthlyData[monthKey]) {
+                    monthlyData[monthKey] = {
+                        records: 0,
+                        partTotals: {},
+                        monthTotal: 0
+                    };
+                }
+                
+                monthlyData[monthKey].records++;
+                
+                Object.entries(record.painLevels).forEach(([part, level]) => {
+                    if (!monthlyData[monthKey].partTotals[part]) {
+                        monthlyData[monthKey].partTotals[part] = 0;
+                    }
+                    monthlyData[monthKey].partTotals[part] += level;
+                    monthlyData[monthKey].monthTotal += level;
+                });
+            });
+            
+            return monthlyData;
+        }
+
+        // 生成月度统计HTML
+        function generateMonthlyStatsHtml(monthlyStats) {
+            if (Object.keys(monthlyStats).length === 0) {
+                return '<p>暂无月度数据</p>';
+            }
+            
+            const sortedMonths = Object.keys(monthlyStats).sort((a, b) => b.localeCompare(a));
+            
+            let html = '';
+            sortedMonths.forEach(month => {
+                const [year, monthNum] = month.split('-');
+                const monthName = `${year}年${parseInt(monthNum)}月`;
+                const data = monthlyStats[month];
+                
+                html += `<div class="monthly-stats">`;
+                html += `<h4>${monthName} (${data.records}次记录)</h4>`;
+                
+                const sortedParts = Object.entries(data.partTotals)
+                    .sort((a, b) => b[1] - a[1])
+                    .filter(([part, total]) => total > 0);
+                
+                if (sortedParts.length > 0) {
+                    html += '<div class="monthly-parts">';
+                    sortedParts.forEach(([part, total]) => {
+                        const avg = (total / data.records).toFixed(1);
+                        const color = getPainIntensityColor(avg);
+                        html += `<span class="part-badge" style="background: ${color.bg}; color: ${color.color};">
+                            ${bodyPartNames[part]}: ${total}分 (均${avg})
+                        </span>`;
+                    });
+                    html += '</div>';
+                    html += `<p style="margin: 8px 0 0 0; font-weight: 600; color: #2d3748;">月度总分: ${data.monthTotal}分</p>`;
+                } else {
+                    html += '<p style="margin: 5px 0 0 0; color: #718096;">本月无疼痛记录</p>';
+                }
+                
+                html += '</div>';
+            });
+            
+            return html;
+        }
+
+        // 获取疼痛强度颜色
+        function getPainIntensityColor(avgScore) {
+            const score = parseFloat(avgScore);
+            if (score === 0) return { bg: '#f0fff4', color: '#22543d' };
+            if (score <= 2) return { bg: '#edf2f7', color: '#4a5568' };
+            if (score <= 4) return { bg: '#fffaf0', color: '#744210' };
+            if (score <= 6) return { bg: '#fef5e7', color: '#c05621' };
+            if (score <= 8) return { bg: '#fed7d7', color: '#c53030' };
+            return { bg: '#fbb6ce', color: '#9b2c2c' };
+        }
+
+        // 生成月度趋势分析
+        function generateMonthlyTrends(monthlyStats) {
+            const months = Object.keys(monthlyStats).sort();
+            if (months.length < 2) {
+                return '<p><strong>月度趋势：</strong>数据不足，需要至少2个月的记录</p>';
+            }
+            
+            const recentMonths = months.slice(-2);
+            const [prevMonth, currentMonth] = recentMonths;
+            
+            const prevData = monthlyStats[prevMonth];
+            const currentData = monthlyStats[currentMonth];
+            
+            const prevAvg = prevData.monthTotal / prevData.records;
+            const currentAvg = currentData.monthTotal / currentData.records;
+            
+            let trendText = '';
+            const diff = currentAvg - prevAvg;
+            
+            if (Math.abs(diff) < 0.5) {
+                trendText = '月度疼痛水平保持稳定 ➡️';
+            } else if (diff > 0) {
+                trendText = `月度疼痛有所加重 ⚠️ (上升${diff.toFixed(1)}分)`;
+            } else {
+                trendText = `月度疼痛有所减轻 ✅ (下降${Math.abs(diff).toFixed(1)}分)`;
+            }
+            
+            const [prevYear, prevMonthNum] = prevMonth.split('-');
+            const [currYear, currMonthNum] = currentMonth.split('-');
+            
+            return `<p><strong>月度趋势：</strong>${trendText}</p>
+                   <p style="font-size: 14px; color: #718096; margin-top: 5px;">
+                   (${prevYear}年${parseInt(prevMonthNum)}月均分${prevAvg.toFixed(1)} → ${currYear}年${parseInt(currMonthNum)}月均分${currentAvg.toFixed(1)})
+                   </p>`;
+        }
+
+        // 获取疼痛级别描述
+        function getPainLevel(score) {
+            if (score === 0) return '无痛';
+            if (score <= 3) return '轻度疼痛';
+            if (score <= 6) return '中度疼痛';
+            return '重度疼痛';
+        }
+
+        // 获取整体疼痛强度评估
+        function getPainIntensityLevel(totalScore) {
+            if (totalScore <= 7) return '整体疼痛控制良好';
+            if (totalScore <= 21) return '整体轻度疼痛';
+            if (totalScore <= 42) return '整体中度疼痛';
+            return '整体重度疼痛，需要积极治疗';
+        }
+
+        // 生成医生报告
+        function generateDoctorReport(stats) {
+            const recommendations = [];
+            
+            if (stats.averageTotal > 35) {
+                recommendations.push('整体疼痛水平很高，建议立即就医调整治疗方案。');
+            } else if (stats.averageTotal > 21) {
+                recommendations.push('整体疼痛水平较高，建议加强药物管理和物理治疗。');
+            } else if (stats.averageTotal > 7) {
+                recommendations.push('疼痛水平中等，需要持续监测和适当治疗调整。');
+            } else {
+                recommendations.push('疼痛控制相对良好，继续保持当前治疗方案。');
+            }
+            
+            if (stats.trend.includes('加重')) {
+                recommendations.push('疼痛有加重趋势，建议尽快就医评估治疗方案。');
+            } else if (stats.trend.includes('减轻')) {
+                recommendations.push('疼痛有改善趋势，当前治疗效果良好。');
+            }
+            
+            // 检查是否有重度疼痛部位
+            const severeParts = Object.entries(stats.partAverages)
+                .filter(([part, avg]) => avg > 6)
+                .map(([part, avg]) => bodyPartNames[part]);
+            
+            if (severeParts.length > 0) {
+                recommendations.push(`重度疼痛部位：${severeParts.join('、')}，建议重点治疗。`);
+            }
+            
+            recommendations.push(`最需要关注的部位：${stats.worstPart}，建议重点监测和治疗。`);
+            
+            return recommendations.map(rec => `<p>• ${rec}</p>`).join('');
+        }
+
+        // 生成月度报告文本
+        function generateMonthlyReport(monthlyStats) {
+            if (Object.keys(monthlyStats).length === 0) {
+                return '暂无月度数据';
+            }
+            
+            const sortedMonths = Object.keys(monthlyStats).sort((a, b) => b.localeCompare(a));
+            
+            return sortedMonths.map(month => {
+                const [year, monthNum] = month.split('-');
+                const monthName = `${year}年${parseInt(monthNum)}月`;
+                const data = monthlyStats[month];
+                
+                let monthReport = `• ${monthName} (${data.records}次记录, 总分${data.monthTotal}分):\n`;
+                
+                const sortedParts = Object.entries(data.partTotals)
+                    .sort((a, b) => b[1] - a[1])
+                    .filter(([part, total]) => total > 0);
+                
+                if (sortedParts.length > 0) {
+                    sortedParts.forEach(([part, total]) => {
+                        const avg = (total / data.records).toFixed(1);
+                        monthReport += `  - ${bodyPartNames[part]}: ${total}分 (平均${avg}分)\n`;
+                    });
+                } else {
+                    monthReport += '  - 本月无疼痛记录\n';
+                }
+                
+                return monthReport;
+            }).join('\n');
+        }
+
+        // 导出数据给医生
+        function exportData() {
+            if (painRecords.length === 0) {
+                alert('暂无数据可导出');
+                return;
+            }
+            
+            try {
+                const stats = calculateStats();
+                const monthlyStats = calculateMonthlyStats();
+                
+                let report = `强直性脊柱炎疼痛记录报告
+==================
+
+患者疼痛记录统计 (${new Date().toLocaleDateString('zh-CN')})
+
+基本信息：
+• 记录时间段：${new Date(painRecords[0].date).toLocaleDateString('zh-CN')} 至 ${new Date(painRecords[painRecords.length-1].date).toLocaleDateString('zh-CN')}
+• 总记录天数：${painRecords.length}天
+• 平均疼痛总分：${stats.averageTotal.toFixed(1)}分 (满分70分)
+• 疼痛评分范围：${stats.minTotal}分 - ${stats.maxTotal}分
+• 整体疼痛评估：${getPainIntensityLevel(stats.averageTotal)}
+
+各部位疼痛情况：
+${Object.entries(stats.partAverages)
+    .sort((a, b) => b[1] - a[1])
+    .map(([part, avg]) => `• ${bodyPartNames[part]}：平均${avg.toFixed(1)}分 (${getPainLevel(avg)}) - 记录${stats.partFrequency[part]}次`)
+    .join('\n')}
+
+月度统计：
+${generateMonthlyReport(monthlyStats)}
+
+趋势分析：
+• ${stats.trend}
+• 最需关注部位：${stats.worstPart}
+• 疼痛最轻部位：${stats.bestPart}
+${Object.keys(monthlyStats).length >= 2 ? generateMonthlyTrends(monthlyStats).replace(/<[^>]*>/g, '') : ''}
+
+详细记录：
+${painRecords.slice(-14).reverse().map(record => {
+    const date = new Date(record.date).toLocaleDateString('zh-CN');
+    const parts = Object.entries(record.painLevels)
+        .map(([part, level]) => `${bodyPartNames[part]}:${level}分`)
+        .join(', ');
+    const total = Object.values(record.painLevels).reduce((sum, level) => sum + level, 0);
+    const notesText = record.notes ? ` | 备注: ${record.notes}` : '';
+    return `${date}: ${parts} (总分:${total})${notesText}`;
+}).join('\n')}
+
+注：疼痛评分采用NRS数字评分法 (0-10分)
+0分=无痛，1-3分=轻度疼痛，4-6分=中度疼痛，7-10分=重度疼痛`;
+                
+                // 创建可下载的文件
+                const blob = new Blob([report], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `强直性脊柱炎疼痛记录_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.txt`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                alert('报告已导出，您可以将此文件发送给医生参考！');
+            } catch (e) {
+                console.log('导出失败:', e);
+                alert('导出失败，请重试');
+            }
+        }
+    </script>
+</body>
+</html>
